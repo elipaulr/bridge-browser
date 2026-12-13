@@ -4,12 +4,14 @@
 - Optional self-signed-certificate rejection: `tools/tls_smoke.py` (requires OpenSSL).
 - Reproducible stage microbenchmark: the `benchmark` Cargo example.# Bridge Browser
 
-**An independent Rust rendering-engine prototype. Version 0.1.0.**
+**An independent Rust browser-engine prototype. Version 0.2.0.**
 
 Bridge tokenizes HTML, constructs its own DOM, parses CSS, computes styles,
 lays out text and images, builds a display list, and rasterizes that list into
 pixels inside a native desktop window. It does **not** embed Chromium, Blink,
-WebKit, Gecko, Servo, Electron, CEF, or a webview. It does not execute JavaScript.
+WebKit, Gecko, Servo, Electron, CEF, or a webview. Version 0.2 adds Bridge's own
+bounded JavaScript AST interpreter; it is disabled by default and only enabled
+with `--enable-experimental-js` for trusted test content.
 
 This is the **first static-page prototype**, not a standards-complete browser or
 a safe replacement for a production browser. Only use trusted test content.
@@ -34,6 +36,24 @@ storage. See [security](docs/SECURITY.md) before using network navigation.
   responses. HTTP framing and TLS are currently general-purpose library services,
   **not independently implemented Bridge protocol stacks**.
 
+### New in 0.2: Bridge JavaScript
+
+The independent `bridge-javascript` crate depends only on `bridge-dom`.
+It implements its own lexer, recursive-descent/precedence parser, AST interpreter,
+lexical scopes, functions/closures, `let`/`const`, arithmetic, comparisons,
+short-circuit logic, `if`, `while`, strings and selected Math operations.
+DOM bindings support text/attribute updates, element creation/append, basic
+queries and document title. Inline scripts run after document loading, not during
+HTML parsing. External scripts, events, objects/arrays, promises and modules are
+not implemented. This is **not** ECMAScript or modern-site compatibility.
+
+The runtime has no filesystem, socket, timer, dynamic-evaluation or external
+runtime bridge. Instruction, parser-depth, string, scope and node limits are
+tested. There is still no OS sandbox. See [JavaScript scope and limits](docs/JAVASCRIPT.md).
+Open the welcome page's **See Bridge's own JavaScript interpreter in action**
+link for the embedded trusted demo. No command-line switch is needed for that
+fixed application-authored script; arbitrary website scripts remain disabled.
+
 ## Development
 
 Rust stable and Cargo are required. On Windows 11 x64 the native Rust MSVC
@@ -47,6 +67,7 @@ cargo run -p bridge-browser
 cargo run -p bridge-browser -- --url https://example.com
 cargo run -p bridge-browser -- --snapshot --output welcome.png
 cargo run -p bridge-browser -- --render tests/fixtures/static.html --output fixture.png
+cargo run -p bridge-browser -- --render tests/fixtures/javascript.html --enable-experimental-js --output javascript.png
 cargo build --release -p bridge-browser
 ```
 
@@ -86,8 +107,8 @@ at `.github/workflows/ci.yml`; activation needs an authorized maintainer.
 - [Roadmap and acceptance criteria](docs/ROADMAP.md)
 - [Milestone test report](docs/MILESTONE-001.md)
 
-The workspace deliberately contains no placeholder JavaScript, storage, or
-platform crates. These subsystems will be introduced with working code and tests.
+The workspace contains no placeholder storage or platform crates. The JavaScript
+crate contains real executable code and tests, not a third-party runtime wrapper.
 
 ## License
 

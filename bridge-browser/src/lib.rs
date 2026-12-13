@@ -7,6 +7,7 @@ use image::RgbaImage;
 use std::collections::HashMap;
 
 pub const WELCOME: &str = "bridge:welcome";
+pub const JAVASCRIPT_DEMO: &str = "bridge:javascript";
 pub const HOME_HTML: &str = include_str!("../assets/welcome.html");
 pub const FONT: &[u8] = include_bytes!("../assets/BridgeSans.ttf");
 pub const BOLD_FONT: &[u8] = include_bytes!("../assets/BridgeSans-Bold.ttf");
@@ -19,6 +20,7 @@ pub struct Page {
     pub styles: Vec<Style>,
     pub images: HashMap<String, RgbaImage>,
     pub warnings: Vec<String>,
+    scripts_ran: bool,
 }
 impl Page {
     pub fn from_html(url: &str, html: &str) -> Self {
@@ -42,6 +44,7 @@ impl Page {
             styles,
             images: HashMap::new(),
             warnings: vec![],
+            scripts_ran: false,
         }
     }
     pub fn welcome() -> Self {
@@ -51,6 +54,67 @@ impl Page {
             decode_image(include_bytes!("../assets/bridge-art.png")).expect("bundled PNG"),
         );
         page
+    }
+    pub fn javascript_demo() -> Self {
+        let mut page = Self::from_html(
+            JAVASCRIPT_DEMO,
+            include_str!("../../tests/fixtures/javascript.html"),
+        );
+        page.run_experimental_scripts();
+        page
+    }
+    pub fn run_experimental_scripts(&mut self) {
+        if self.scripts_ran {
+            return;
+        }
+        self.scripts_ran = true;
+        let scripts = self.document.elements("script");
+        let mut runtime = bridge_javascript::Runtime::default();
+        let mut source_bytes = 0;
+        for (index, id) in scripts.into_iter().enumerate() {
+            if index >= 16 {
+                self.warnings
+                    .push("JavaScript: script-count limit exceeded".into());
+                break;
+            }
+            if self.document.attr(id, "src").is_some() {
+                self.warnings
+                    .push("JavaScript: external scripts are not implemented".into());
+                continue;
+            }
+            let kind = self.document.attr(id, "type").unwrap_or("").trim();
+            if !matches!(kind, "" | "text/javascript" | "application/javascript") {
+                if kind == "module" {
+                    self.warnings
+                        .push("JavaScript: modules are not implemented".into());
+                }
+                continue;
+            }
+            let source = self.document.text_content(id);
+            source_bytes += source.len();
+            if source_bytes > 128 * 1024 {
+                self.warnings
+                    .push("JavaScript: page source budget exceeded".into());
+                break;
+            }
+            match bridge_javascript::parse(&source)
+                .and_then(|p| runtime.execute(&p, &mut self.document))
+            {
+                Ok(()) => {}
+                Err(e) => self.warnings.push(format!("JavaScript: {e}")),
+            }
+        }
+        for line in runtime.console {
+            self.warnings.push(format!("JavaScript console: {line}"));
+        }
+        self.title = self
+            .document
+            .elements("title")
+            .first()
+            .map(|&id| self.document.text_content(id))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Bridge".into());
+        self.styles = bridge_css::compute(&self.document, &self.rules);
     }
     pub fn layout(&self, width: f32, measure: &impl TextMeasure) -> DisplayList {
         let sizes = self
@@ -74,6 +138,9 @@ pub fn escape(s: &str) -> String {
 pub fn load(network: &Network, address: &str) -> Result<Page, String> {
     if address == WELCOME {
         return Ok(Page::welcome());
+    }
+    if address == JAVASCRIPT_DEMO {
+        return Ok(Page::javascript_demo());
     }
     let url = Url::parse(address).map_err(|e| e.to_string())?;
     let response = network.get(&url)?;
@@ -191,7 +258,7 @@ impl History {
 }
 pub fn normalize_address(input: &str) -> Result<String, String> {
     let input = input.trim();
-    if input == WELCOME {
+    if input == WELCOME || input == JAVASCRIPT_DEMO {
         return Ok(input.into());
     }
     if input.is_empty() {

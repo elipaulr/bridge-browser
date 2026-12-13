@@ -1,0 +1,23 @@
+<!doctype html><html><head><title>JavaScript not executed</title>
+<style>body{padding:36px;color:#233446} h1{font-size:36px;color:#007782} .ready{background:#edf5f7;padding:20px;margin:18px 0}</style>
+</head><body><h1>Bridge's own JavaScript engine</h1>
+<p id="result">JavaScript is disabled. This text changes only when the experimental engine runs.</p>
+<div id="items"></div>
+<script>
+function makeAdder(base) {
+    function add(value) { return base + value; }
+    return add;
+}
+const add = makeAdder(10);
+let count = 0;
+while (count < 3) {
+    const row = document.createElement('p');
+    row.textContent = 'Independent AST interpreter: result ' + add(count);
+    document.getElementById('items').appendChild(row);
+    count = count + 1;
+}
+document.getElementById('result').textContent = 'Executed by Bridge: functions, lexical closures, a loop, arithmetic, and live DOM updates.';
+document.getElementById('result').className = 'ready';
+document.title = 'Bridge JavaScript — independent engine';
+console.log('No V8, JavaScriptCore, SpiderMonkey, or other JavaScript runtime.');
+</script></body></html>

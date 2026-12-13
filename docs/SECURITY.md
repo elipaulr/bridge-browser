@@ -20,7 +20,10 @@ Do not use this version for email, banking, authentication or arbitrary browsing
 - Image decoder caps: 4096×4096 and 64 MiB decoder allocation per image;
   at most 16 image candidates and eight linked stylesheet candidates.
 - Bounded request queue and no parallel unbounded navigation spawning.
-- No scripts, native extensions, downloads execution, cookies, persistent
+- Scripts are disabled by default. The opt-in Bridge interpreter has its own
+  parser/instruction/string/scope/node bounds and no socket/filesystem/timer APIs;
+  it is **not a sandbox**. Only trusted inline test scripts are supported.
+- No native extensions, downloads execution, cookies, persistent
   credentials, permissions, or automatic update code.
 - Error strings are escaped before being passed to the HTML parser.
 
