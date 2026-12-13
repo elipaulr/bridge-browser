@@ -1,5 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
-use bridge_browser::{load, normalize_address, History, Page, BOLD_FONT, FONT, WELCOME};
+use bridge_browser::{
+    load, normalize_address, History, Page, BOLD_FONT, FONT, JAVASCRIPT_DEMO, WELCOME,
+};
 use bridge_css::Color;
 use bridge_layout::Rect;
 use bridge_networking::{resolve, Network, Url};
@@ -97,7 +99,7 @@ fn chrome(
             h,
             w as f32 - 172.0,
             20.0,
-            "ENGINE PREVIEW 0.1",
+            "ENGINE PREVIEW 0.2",
             10.0,
             true,
             muted,
@@ -197,7 +199,7 @@ fn chrome(
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help") {
-        println!("Bridge 0.1: [--url HTTP_URL] [--render HTML_FILE --output PNG] [--snapshot --output PNG] [--smoke --frames N --output PNG]");
+        println!("Bridge 0.2 engine preview: [--url HTTP_URL] [--render HTML_FILE --output PNG] [--snapshot --output PNG] [--smoke --frames N --output PNG] [--enable-experimental-js (TRUSTED CONTENT ONLY; NOT SANDBOXED)]");
         return Ok(());
     }
     let value = |flag: &str| {
@@ -207,6 +209,12 @@ fn run() -> Result<(), String> {
             .cloned()
     };
     let output = value("--output").map(PathBuf::from);
+    let experimental_js = args.iter().any(|a| a == "--enable-experimental-js");
+    let js_label = if experimental_js {
+        "Experimental page scripts on"
+    } else {
+        "External page scripts off"
+    };
     let mut painter = Painter::new(FONT, BOLD_FONT)?;
     let network = Network::new()?;
     let mut page = if let Some(path) = value("--render") {
@@ -219,6 +227,9 @@ fn run() -> Result<(), String> {
     } else {
         Page::welcome()
     };
+    if experimental_js {
+        page.run_experimental_scripts();
+    }
     let headless = args.iter().any(|a| a == "--snapshot" || a == "--render")
         || (output.is_some() && !args.iter().any(|a| a == "--smoke"));
     if headless {
@@ -233,7 +244,7 @@ fn run() -> Result<(), String> {
             h,
             &page.url,
             &page.title,
-            "Independent HTML → DOM → CSS → layout → software pixels | JavaScript disabled",
+            &format!("Independent engine | {js_label} | NOT SANDBOXED — trusted content only"),
             false,
             false,
             false,
@@ -263,7 +274,12 @@ fn run() -> Result<(), String> {
     let (results, completed) = mpsc::channel();
     std::thread::spawn(move || {
         while let Ok(address) = receiver.recv() {
-            let result = load(&network, &address);
+            let result = load(&network, &address).map(|mut page| {
+                if experimental_js {
+                    page.run_experimental_scripts();
+                }
+                page
+            });
             if results.send((address, result)).is_err() {
                 break;
             }
@@ -277,8 +293,7 @@ fn run() -> Result<(), String> {
     let mut scroll = 0.0;
     let mut last_mouse = false;
     let mut busy = false;
-    let mut status =
-        "Engine preview · One tab · JavaScript off · Not sandboxed · Ctrl+L to navigate".to_owned();
+    let mut status = format!("Engine preview · {js_label} · Not sandboxed · Ctrl+L to navigate");
     let mut size = (0, 0);
     let mut buffer = vec![];
     let mut list = page.layout(1100.0, &painter);
@@ -312,7 +327,13 @@ fn run() -> Result<(), String> {
             }
             list = page.layout(w as f32, &painter);
             scroll = 0.0;
-            status=format!("{} · {} nodes · {} paint commands · {} resource warnings · JavaScript off · Not sandboxed",page.title,page.document.nodes.len(),list.commands.len(),page.warnings.len());
+            status = format!(
+                "{} · {} nodes · {} paint commands · {} warnings · {js_label} · Not sandboxed",
+                page.title,
+                page.document.nodes.len(),
+                list.commands.len(),
+                page.warnings.len()
+            );
             window.set_title(&format!("{} — Bridge", page.title));
         }
         let ctrl = window.is_key_down(Key::LeftCtrl) || window.is_key_down(Key::RightCtrl);
@@ -380,8 +401,8 @@ fn run() -> Result<(), String> {
                         status = format!("Link: {link}");
                     }
                     if mouse && !last_mouse && !busy {
-                        if link == WELCOME {
-                            target = Some(WELCOME.into());
+                        if link == WELCOME || link == JAVASCRIPT_DEMO {
+                            target = Some(link.into());
                             commit_history = true;
                         } else if link.starts_with('#') {
                             status = "Fragment navigation is not yet implemented".into();

@@ -6,6 +6,7 @@ license.workspace = true
 [dependencies]
 bridge-dom = { path = "../bridge-engine/dom" }
 bridge-html = { path = "../bridge-engine/html" }
+bridge-javascript = { path = "../bridge-engine/javascript" }
 bridge-css = { path = "../bridge-engine/css" }
 bridge-layout = { path = "../bridge-engine/layout" }
 bridge-rendering = { path = "../bridge-engine/rendering" }

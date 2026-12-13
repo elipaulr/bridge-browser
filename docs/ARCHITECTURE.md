@@ -1,5 +1,10 @@
 # Bridge Engine architecture — ADR baseline 0.1
 
+The baseline below records the original 0.1 decisions. Version 0.2 adds a real
+independent JavaScript lexer/parser/interpreter and explicit opt-in DOM bindings;
+see JAVASCRIPT.md and MILESTONE-002.md. Process isolation and traced GC are still
+unimplemented. Statements about JavaScript absence below describe the 0.1 baseline.
+
 ## Scope and trust boundary
 
 Build an independent engine ecosystem incrementally. The delivered milestone
