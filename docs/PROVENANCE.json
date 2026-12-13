@@ -1,0 +1,14 @@
+{
+  "project": "Bridge Browser",
+  "version": "0.1.0",
+  "milestone": "M001 static-page prototype",
+  "repository": "https://github.com/elipaulr/bridge-browser",
+  "source_commit": "4ae43bfce0d83a6da77d98edfb108d10e7ef0b59",
+  "windows_target": "x86_64-pc-windows-gnu",
+  "windows_runtime_tested": false,
+  "automated_tests": 27,
+  "windows_executable_sha256": "b2404970bbcc3adada063e9632c1f7192ac77f20d1db76892bd9b80b69ade549",
+  "security": "Trusted test pages only; no sandbox or JavaScript runtime",
+  "toolchain": "rustc 1.100.1",
+  "artifact_kind": "unsigned development preview"
+}

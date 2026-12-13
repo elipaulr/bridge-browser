@@ -1,0 +1,258 @@
+use bridge_css::{Rule, Style};
+use bridge_dom::Document;
+use bridge_layout::{DisplayList, TextMeasure};
+use bridge_networking::{resolve, Network, Url};
+use bridge_rendering::decode_image;
+use image::RgbaImage;
+use std::collections::HashMap;
+
+pub const WELCOME: &str = "bridge:welcome";
+pub const HOME_HTML: &str = include_str!("../assets/welcome.html");
+pub const FONT: &[u8] = include_bytes!("../assets/BridgeSans.ttf");
+pub const BOLD_FONT: &[u8] = include_bytes!("../assets/BridgeSans-Bold.ttf");
+
+pub struct Page {
+    pub url: String,
+    pub title: String,
+    pub document: Document,
+    pub rules: Vec<Rule>,
+    pub styles: Vec<Style>,
+    pub images: HashMap<String, RgbaImage>,
+    pub warnings: Vec<String>,
+}
+impl Page {
+    pub fn from_html(url: &str, html: &str) -> Self {
+        let document = bridge_html::parse(html);
+        let title = document
+            .elements("title")
+            .first()
+            .map(|&id| document.text_content(id))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Bridge".into());
+        let mut rules = vec![];
+        for id in document.elements("style") {
+            rules.extend(bridge_css::parse(&document.text_content(id)));
+        }
+        let styles = bridge_css::compute(&document, &rules);
+        Self {
+            url: url.into(),
+            title,
+            document,
+            rules,
+            styles,
+            images: HashMap::new(),
+            warnings: vec![],
+        }
+    }
+    pub fn welcome() -> Self {
+        let mut page = Self::from_html(WELCOME, HOME_HTML);
+        page.images.insert(
+            "bridge-art.png".into(),
+            decode_image(include_bytes!("../assets/bridge-art.png")).expect("bundled PNG"),
+        );
+        page
+    }
+    pub fn layout(&self, width: f32, measure: &impl TextMeasure) -> DisplayList {
+        let sizes = self
+            .images
+            .iter()
+            .map(|(s, i)| (s.clone(), (i.width(), i.height())))
+            .collect();
+        bridge_layout::layout(&self.document, &self.styles, width, measure, &sizes)
+    }
+    pub fn error(url: &str, error: &str) -> Self {
+        Self::from_html(url,&format!("<title>Navigation failed</title><style>body{{padding:40px}} h1{{color:#8c3146}}</style><h1>Navigation failed</h1><p>{}</p><p>Check the address or connection, then use Reload to try again.</p>",escape(error)))
+    }
+}
+pub fn escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+pub fn load(network: &Network, address: &str) -> Result<Page, String> {
+    if address == WELCOME {
+        return Ok(Page::welcome());
+    }
+    let url = Url::parse(address).map_err(|e| e.to_string())?;
+    let response = network.get(&url)?;
+    if !response.content_type.is_empty()
+        && !response.content_type.starts_with("text/html")
+        && !response.content_type.starts_with("application/xhtml+xml")
+        && !response.content_type.starts_with("text/plain")
+    {
+        return Err(format!(
+            "Unsupported document type: {}",
+            response.content_type
+        ));
+    }
+    let html = String::from_utf8(response.body)
+        .map_err(|_| "Only UTF-8 documents are currently supported")?;
+    let source = if response.content_type.starts_with("text/plain") {
+        format!("<p>{}</p>", escape(&html))
+    } else {
+        html
+    };
+    let mut page = Page::from_html(response.url.as_str(), &source);
+    let base = &response.url;
+    page.rules.clear();
+    let mut linked_sheets = 0;
+    for id in 0..page.document.nodes.len() {
+        if page.document.tag(id) == Some("style") {
+            page.rules
+                .extend(bridge_css::parse(&page.document.text_content(id)));
+        } else if page.document.tag(id) == Some("link")
+            && linked_sheets < 8
+            && page.document.attr(id, "rel").is_some_and(|s| {
+                s.split_whitespace()
+                    .any(|v| v.eq_ignore_ascii_case("stylesheet"))
+            })
+        {
+            let Some(sheet) = page.document.attr(id, "href") else {
+                continue;
+            };
+            linked_sheets += 1;
+            match resolve(base, sheet).and_then(|u| network.resource(&u, base)) {
+                Ok(response) => match String::from_utf8(response.body) {
+                    Ok(css) => page.rules.extend(bridge_css::parse(&css)),
+                    Err(_) => page.warnings.push("Non-UTF8 stylesheet skipped".into()),
+                },
+                Err(e) => page.warnings.push(format!("Stylesheet skipped: {e}")),
+            }
+        }
+    }
+    page.styles = bridge_css::compute(&page.document, &page.rules);
+    let sources: Vec<String> = page
+        .document
+        .elements("img")
+        .into_iter()
+        .filter_map(|id| page.document.attr(id, "src").map(str::to_owned))
+        .take(16)
+        .collect();
+    for source in sources {
+        if page.images.contains_key(&source) {
+            continue;
+        }
+        match resolve(base, &source)
+            .and_then(|u| network.resource(&u, base))
+            .and_then(|r| decode_image(&r.body))
+        {
+            Ok(image) => {
+                page.images.insert(source, image);
+            }
+            Err(e) => page.warnings.push(format!("Image skipped: {e}")),
+        }
+    }
+    Ok(page)
+}
+
+#[derive(Default, Debug)]
+pub struct History {
+    entries: Vec<String>,
+    index: usize,
+}
+impl History {
+    pub fn current(&self) -> Option<&str> {
+        self.entries.get(self.index).map(String::as_str)
+    }
+    pub fn can_back(&self) -> bool {
+        !self.entries.is_empty() && self.index > 0
+    }
+    pub fn can_forward(&self) -> bool {
+        self.index + 1 < self.entries.len()
+    }
+    pub fn visit(&mut self, url: String) {
+        if self.current() == Some(&url) {
+            return;
+        }
+        if !self.entries.is_empty() {
+            self.entries.truncate(self.index + 1);
+        }
+        self.entries.push(url);
+        self.index = self.entries.len() - 1;
+    }
+    pub fn back(&mut self) -> Option<String> {
+        if self.can_back() {
+            self.index -= 1;
+            self.current().map(str::to_owned)
+        } else {
+            None
+        }
+    }
+    pub fn forward(&mut self) -> Option<String> {
+        if self.can_forward() {
+            self.index += 1;
+            self.current().map(str::to_owned)
+        } else {
+            None
+        }
+    }
+}
+pub fn normalize_address(input: &str) -> Result<String, String> {
+    let input = input.trim();
+    if input == WELCOME {
+        return Ok(input.into());
+    }
+    if input.is_empty() {
+        return Err("Enter an HTTP or HTTPS address".into());
+    }
+    let candidate = if input.contains("://")
+        || ["javascript:", "file:", "data:", "bridge:"]
+            .iter()
+            .any(|s| input.starts_with(s))
+    {
+        input.into()
+    } else {
+        format!("https://{input}")
+    };
+    let url = Url::parse(&candidate).map_err(|e| e.to_string())?;
+    bridge_networking::validate(&url)?;
+    Ok(url.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn history_truncates_forward() {
+        let mut h = History::default();
+        h.visit("a".into());
+        h.visit("b".into());
+        assert_eq!(h.back(), Some("a".into()));
+        h.visit("c".into());
+        assert!(!h.can_forward());
+        assert_eq!(h.current(), Some("c"));
+    }
+    #[test]
+    fn welcome_pipeline() {
+        let p = Page::welcome();
+        let painter = bridge_rendering::Painter::new(FONT, BOLD_FONT).unwrap();
+        let list = p.layout(1000.0, &painter);
+        assert!(list.height > 300.0);
+        assert!(list
+            .commands
+            .iter()
+            .any(|c| matches!(c, bridge_layout::Command::Image { .. })));
+        assert!(list
+            .commands
+            .iter()
+            .any(|c| matches!(c, bridge_layout::Command::Text { href: Some(_), .. })));
+        assert_eq!(p.images.len(), 1);
+    }
+    #[test]
+    fn navigation_validation() {
+        assert_eq!(
+            normalize_address("example.test").unwrap(),
+            "https://example.test/"
+        );
+        assert!(normalize_address("javascript:alert(1)").is_err());
+        assert!(normalize_address("file:///etc/passwd").is_err());
+    }
+    #[test]
+    fn errors_do_not_inject_html() {
+        let p = Page::error("x", "<script>bad</script>");
+        assert!(p.document.elements("script").is_empty());
+        assert!(p.document.text_content(0).contains("<script>bad</script>"));
+    }
+}

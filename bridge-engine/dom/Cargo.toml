@@ -1,0 +1,6 @@
+[package]
+name = "bridge-dom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+

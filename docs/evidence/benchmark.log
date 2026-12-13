@@ -1,0 +1,7 @@
+Bridge 0.1 microbench; embedded welcome page; source_bytes=1616; viewport=1100x850; warm glyph-cache paint; no peer comparison
+html_parse: iterations=200, total_us=2915, mean_us=14.58
+dom_text_content: iterations=1000, total_us=583, mean_us=0.58
+css_parse: iterations=500, total_us=2719, mean_us=5.44
+css_compute: iterations=200, total_us=2887, mean_us=14.44
+layout: iterations=200, total_us=2996, mean_us=14.98
+paint: iterations=100, total_us=195207, mean_us=1952.07

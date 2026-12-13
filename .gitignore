@@ -1,0 +1,6 @@
+/target/
+*.png
+!bridge-browser/assets/*.png
+*.log
+!docs/evidence/*.log
+

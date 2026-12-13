@@ -1,0 +1,6 @@
+    Checking bridge-css v0.1.0 (bridge-browser/bridge-engine/css)
+    Checking bridge-html v0.1.0 (bridge-browser/bridge-engine/html)
+    Checking bridge-layout v0.1.0 (bridge-browser/bridge-engine/layout)
+    Checking bridge-rendering v0.1.0 (bridge-browser/bridge-engine/rendering)
+    Checking bridge-browser v0.1.0 (bridge-browser/bridge-browser)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.08s

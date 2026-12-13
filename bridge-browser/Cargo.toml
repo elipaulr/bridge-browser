@@ -1,0 +1,15 @@
+[package]
+name = "bridge-browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+bridge-dom = { path = "../bridge-engine/dom" }
+bridge-html = { path = "../bridge-engine/html" }
+bridge-css = { path = "../bridge-engine/css" }
+bridge-layout = { path = "../bridge-engine/layout" }
+bridge-rendering = { path = "../bridge-engine/rendering" }
+bridge-networking = { path = "../bridge-engine/networking" }
+minifb = { version = "0.28", default-features = false, features = ["x11"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+

@@ -1,0 +1,9 @@
+[package]
+name = "bridge-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+bridge-dom = { path = "../dom" }
+bridge-css = { path = "../css" }
+

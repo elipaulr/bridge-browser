@@ -1,0 +1,7 @@
+   Compiling bridge-css v0.1.0 (bridge-browser/bridge-engine/css)
+   Compiling bridge-networking v0.1.0 (bridge-browser/bridge-engine/networking)
+   Compiling bridge-layout v0.1.0 (bridge-browser/bridge-engine/layout)
+   Compiling bridge-html v0.1.0 (bridge-browser/bridge-engine/html)
+   Compiling bridge-rendering v0.1.0 (bridge-browser/bridge-engine/rendering)
+   Compiling bridge-browser v0.1.0 (bridge-browser/bridge-browser)
+    Finished `release` profile [optimized] target(s) in 52.10s
