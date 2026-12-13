@@ -36,7 +36,7 @@ included. Fonts, original artwork, mark and third-party notices are packaged.
 | Untrusted TLS certificate | PASS — rejected | Local self-signed HTTPS fixture produces no rendered page |
 | Windows x64 release cross-build | PASS | x86_64-pc-windows-gnu PE executable, no non-system DLL imports observed |
 | Windows 11 native runtime | NOT RUN | Linux build host; cross-linking is not runtime validation |
-| GitHub CI | NOT RUN | Configuration included; publishing requires authorization |
+| GitHub CI | NOT RUN | Configuration retained; workflow permission is pending, so CI is not enabled |
 | WPT / Test262 | NOT RUN | No standards conformance score claimed |
 | Security audit / fuzzing campaign | NOT RUN | Small deterministic corpus is not full fuzzing |
 
@@ -88,7 +88,9 @@ startup, memory, energy or incumbent-browser benchmark is fabricated.
 
 Source lives under `bridge-engine/{dom,html,css,layout,rendering,networking}` and
 `bridge-browser/{src,assets,tests,examples}`. Additional deliverables are under
-`docs/`, `tools/`, `tests/fixtures/`, `.cargo/` and `.github/workflows/`.
+`docs/`, `tools/`, `tests/fixtures/` and `.cargo/`. The repository retains the
+inactive CI configuration at `docs/engine-ci.yml`; the source archive also
+includes its activatable `.github/workflows/ci.yml` copy.
 
 Next: Windows-native validation, selected HTML/WPT tree-construction cases,
 whitespace/shaping correctness, resource budgets and cancellation, then process
@@ -97,8 +99,10 @@ See ROADMAP.md for acceptance criteria.
 
 ## Repository provenance
 
-The source is maintained in a local Git repository on `main` with a focused
-`feature/milestone-evidence` branch for final publication evidence.
-The delivery manifest records the source and final documentation commit IDs.
-There is no published release or GitHub repository claim until authenticated
-repository creation and a successful push are confirmed.
+The tested source is published at https://github.com/elipaulr/bridge-browser
+on `main`, with `feature/milestone-evidence` used for final publication evidence.
+`docs/PROVENANCE.json` records the tested-source baseline. The source-download
+delivery manifest records the final published commit and release reference.
+Repository creation and source push succeeded; GitHub refused active workflow
+publication without its additional permission. The configuration is retained
+without activation rather than silently claiming that CI has run.

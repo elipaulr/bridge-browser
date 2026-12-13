@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "milestone": "M001 static-page prototype",
   "repository": "https://github.com/elipaulr/bridge-browser",
-  "source_commit": "4ae43bfce0d83a6da77d98edfb108d10e7ef0b59",
+  "source_commit": "a24e54d0a912a362d0abdab5784011b664bbc9d9",
   "windows_target": "x86_64-pc-windows-gnu",
   "windows_runtime_tested": false,
   "automated_tests": 27,

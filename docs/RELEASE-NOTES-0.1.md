@@ -8,7 +8,9 @@ engine or JavaScript engine is embedded. The welcome page is rendered by Bridge.
 Linux controls, HTTP/HTTPS rendering and certificate rejection have been tested.
 The attached Windows x64 executable is cross-compiled and unsigned. It has **not**
 been runtime-tested on Windows 11. The source archive includes the Cargo
-workspace, architecture, test evidence, fixtures, CI and third-party notices.
+workspace, architecture, test evidence, fixtures, CI configuration and third-party
+notices. GitHub CI is not enabled: workflow permission is pending. The published
+repository retains the configuration at docs/engine-ci.yml for later activation.
 
 **Trusted static test pages only.** JavaScript, forms, flex/grid, persistent
 storage, cookies, sandboxing and site/process isolation are not implemented.
