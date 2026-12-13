@@ -1,0 +1,2 @@
+PASS: Ctrl+L, address entry, link click, back, forward, reload, home
+HTTP requests observed: ['/', '/next', '/', '/next', '/next']

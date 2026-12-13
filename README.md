@@ -1,10 +1,6 @@
-- [Milestone test report](docs/MILESTONE-001.md)
-- [Milestone test report](docs/MILESTONE-001.md)
-- Optional Linux native-input regression: `tools/ui_smoke.py` (requires xdotool).
-- Optional self-signed-certificate rejection: `tools/tls_smoke.py` (requires OpenSSL).
-- Reproducible stage microbenchmark: the `benchmark` Cargo example.# Bridge Browser
+# Bridge Browser
 
-**An independent Rust browser-engine prototype. Version 0.2.0.**
+**An independent Rust browser-engine prototype. Version 0.3.0.**
 
 Bridge tokenizes HTML, constructs its own DOM, parses CSS, computes styles,
 lays out text and images, builds a display list, and rasterizes that list into
@@ -13,7 +9,7 @@ WebKit, Gecko, Servo, Electron, CEF, or a webview. Version 0.2 adds Bridge's own
 bounded JavaScript AST interpreter; it is disabled by default and only enabled
 with `--enable-experimental-js` for trusted test content.
 
-This is the **first static-page prototype**, not a standards-complete browser or
+This is an **interactive independent-engine prototype**, not a standards-complete browser or
 a safe replacement for a production browser. Only use trusted test content.
 There is no process isolation, sandbox, cookie jar, credential store, or persistent
 storage. See [security](docs/SECURITY.md) before using network navigation.
@@ -36,16 +32,19 @@ storage. See [security](docs/SECURITY.md) before using network navigation.
   responses. HTTP framing and TLS are currently general-purpose library services,
   **not independently implemented Bridge protocol stacks**.
 
-### New in 0.2: Bridge JavaScript
+### Bridge JavaScript and interactions
 
 The independent `bridge-javascript` crate depends only on `bridge-dom`.
 It implements its own lexer, recursive-descent/precedence parser, AST interpreter,
 lexical scopes, functions/closures, `let`/`const`, arithmetic, comparisons,
 short-circuit logic, `if`, `while`, strings and selected Math operations.
 DOM bindings support text/attribute updates, element creation/append, basic
-queries and document title. Inline scripts run after document loading, not during
-HTML parsing. External scripts, events, objects/arrays, promises and modules are
-not implemented. This is **not** ECMAScript or modern-site compatibility.
+queries, title and constrained click listeners. The runtime now persists with
+the page, so registered Bridge functions and onclick attributes can update the
+DOM after native clicks. Opt-in external scripts load only from the same origin
+with a JavaScript MIME type. Scripts run after document loading, not during HTML
+parsing. Objects/arrays, promises, modules and the full DOM event model are not
+implemented. This is **not** ECMAScript or modern-site compatibility.
 
 The runtime has no filesystem, socket, timer, dynamic-evaluation or external
 runtime bridge. Instruction, parser-depth, string, scope and node limits are
@@ -53,6 +52,17 @@ tested. There is still no OS sandbox. See [JavaScript scope and limits](docs/JAV
 Open the welcome page's **See Bridge's own JavaScript interpreter in action**
 link for the embedded trusted demo. No command-line switch is needed for that
 fixed application-authored script; arbitrary website scripts remain disabled.
+The demo's counter and reset buttons now dispatch actual native click callbacks.
+
+### Full offline development kit
+
+The release includes a separate 100 MB+ uncompressed TAR containing tracked
+source, both native development executables, and actual locked Cargo dependency
+sources with vendoring configuration. This is not padding or proof of browser
+completeness. Vendored dependencies are for offline rebuilding and are **not
+needed to launch the executable**. Rust, platform compilers and system runtime/
+X11 libraries are not bundled; their prerequisites remain documented. The compact
+Windows/Linux downloads are the appropriate packages for trying the browser.
 
 ## Development
 

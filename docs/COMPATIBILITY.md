@@ -1,4 +1,4 @@
-# Compatibility matrix — 0.2
+# Compatibility matrix — 0.3
 
 Status means tested subset, not conformance to an entire standard.
 
@@ -19,8 +19,9 @@ Status means tested subset, not conformance to an entire standard.
 | HTTP/HTTPS loading | Working subset | Library transport; no cookie jar, cache or HTTP/3 |
 | Same-origin resource restriction | Prototype policy | Not Fetch/CORS/CSP conformance |
 | History / address / scrolling | Working subset | One tab; no fragments, download UI or session restore |
-| Independent JavaScript AST interpreter | Experimental opt-in subset | No objects/arrays, var, hoisting, events, modules, promises or Test262 score |
-| JavaScript DOM bindings | Experimental subset | Text/attribute/query/create/append/title; no events, live collections or layout reads |
+| Independent JavaScript AST interpreter | Experimental opt-in subset | No objects/arrays, var, hoisting, modules, promises or Test262 score |
+| External scripts | Same-origin opt-in subset | JavaScript MIME required; after document load; no async/defer/module scheduling |
+| JavaScript DOM bindings | Experimental subset | Text/attribute/query/create/append/title/click; no full event objects, live collections or layout reads |
 | Other browser APIs / WASM | Not implemented | All |
 | Storage / profiles / extensions | Not implemented | All |
 | Isolation / sandbox / phishing protection | Not implemented | All; trusted content only |

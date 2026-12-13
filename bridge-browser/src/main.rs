@@ -1,6 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 use bridge_browser::{
-    load, normalize_address, History, Page, BOLD_FONT, FONT, JAVASCRIPT_DEMO, WELCOME,
+    load_with_scripts, normalize_address, History, Page, BOLD_FONT, FONT, JAVASCRIPT_DEMO, WELCOME,
 };
 use bridge_css::Color;
 use bridge_layout::Rect;
@@ -99,7 +99,7 @@ fn chrome(
             h,
             w as f32 - 172.0,
             20.0,
-            "ENGINE PREVIEW 0.2",
+            "ENGINE PREVIEW 0.3",
             10.0,
             true,
             muted,
@@ -199,7 +199,7 @@ fn chrome(
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help") {
-        println!("Bridge 0.2 engine preview: [--url HTTP_URL] [--render HTML_FILE --output PNG] [--snapshot --output PNG] [--smoke --frames N --output PNG] [--enable-experimental-js (TRUSTED CONTENT ONLY; NOT SANDBOXED)]");
+        println!("Bridge 0.3 engine preview: [--url HTTP_URL] [--render HTML_FILE --output PNG] [--snapshot --output PNG] [--smoke --frames N --output PNG] [--enable-experimental-js (TRUSTED CONTENT ONLY; NOT SANDBOXED)]");
         return Ok(());
     }
     let value = |flag: &str| {
@@ -223,7 +223,7 @@ fn run() -> Result<(), String> {
         p.images = Page::welcome().images;
         p
     } else if let Some(url) = value("--url") {
-        load(&network, &normalize_address(&url)?)?
+        load_with_scripts(&network, &normalize_address(&url)?, experimental_js)?
     } else {
         Page::welcome()
     };
@@ -274,12 +274,7 @@ fn run() -> Result<(), String> {
     let (results, completed) = mpsc::channel();
     std::thread::spawn(move || {
         while let Ok(address) = receiver.recv() {
-            let result = load(&network, &address).map(|mut page| {
-                if experimental_js {
-                    page.run_experimental_scripts();
-                }
-                page
-            });
+            let result = load_with_scripts(&network, &address, experimental_js);
             if results.send((address, result)).is_err() {
                 break;
             }
@@ -396,6 +391,19 @@ fn run() -> Result<(), String> {
         let mouse = window.get_mouse_down(MouseButton::Left);
         if let Some((x, y)) = window.get_mouse_pos(MouseMode::Discard) {
             if y >= TOP as f32 && y < (h - FOOT) as f32 {
+                if mouse && !last_mouse && !busy {
+                    if let Some(node) = list.node_at(x, y - TOP as f32 + scroll) {
+                        if page.click(node) {
+                            list = page.layout(w as f32, &painter);
+                            window.set_title(&format!("{} — Bridge", page.title));
+                            status = format!(
+                                "{} · {} script/resource warnings · NOT SANDBOXED",
+                                page.title,
+                                page.warnings.len()
+                            );
+                        }
+                    }
+                }
                 if let Some(link) = list.link_at(x, y - TOP as f32 + scroll) {
                     if !busy {
                         status = format!("Link: {link}");

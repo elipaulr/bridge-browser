@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-14
+
+- Retain Bridge interpreter state for bounded native click interactions.
+- Implement click listeners and onclick source, DOM hit regions and reflow.
+- Fetch explicitly enabled external scripts with same-origin/MIME/source limits.
+- Add interactive counter/reset demo and native click regression tooling.
+- Expand to 56 tests, including network/script order, disabled-fetch and click limits.
+- Package a real offline source/dependency kit, not artificial binary padding.
+
 ## 0.2.0 — 2026-12-14
 
 - Implement Bridge's own JavaScript tokenizer, parser and bounded AST interpreter.

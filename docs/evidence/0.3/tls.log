@@ -1,0 +1,2 @@
+PASS: self-signed HTTPS certificate rejected; no page rendered
+Bridge: error sending request for url (https://localhost:38831/)
