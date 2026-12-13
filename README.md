@@ -72,7 +72,10 @@ cargo build --release --locked -p bridge-browser --target x86_64-pc-windows-gnu
 
 The produced executable is a Windows x64 development build. Successful
 cross-linking is **not** evidence that it has been runtime-tested on Windows 11.
-Native Windows CI is included but only runs after the repository is published.
+The CI configuration is retained as `docs/engine-ci.yml`. GitHub workflow
+permission was not granted during publication, so CI is **not enabled** in the
+published repository. The source download also includes the activatable workflow
+at `.github/workflows/ci.yml`; activation needs an authorized maintainer.
 
 ## Architecture and evidence
 
