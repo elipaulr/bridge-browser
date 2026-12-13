@@ -1,0 +1,25 @@
+<!doctype html><html><head><title>Security and limitations</title>
+<style>
+body { padding:32px 48px; background:#ffffff; color:#233446; }
+h1 { color:#19364b; font-size:32px; margin:0 0 16px; }
+h2 { color:#007782; font-size:21px; margin:20px 0 8px; }
+.warning { background:#fff0e5; padding:16px; margin:12px 0; }
+.panel { background:#edf5f7; padding:16px; margin:12px 0; }
+a { color:#007782; font-weight:700; }
+p { margin:8px 0; }
+</style></head><body>
+<h1>Security and limitations</h1>
+<div class="warning"><p><strong>Not sandboxed. Use trusted test pages only.</strong></p><p>Bridge 0.4 is not ready for banking, email, sign-in or arbitrary browsing. Pages share the browser process and can still cause a freeze or crash.</p></div>
+<h2>Start safely</h2>
+<p>Use the built-in welcome page and JavaScript demo first. To navigate, press Ctrl+L, enter a trusted HTTP or HTTPS address and press Enter. F5 reloads; Escape restores the current address.</p>
+<p><a href="bridge:welcome">Open welcome page</a></p><p><a href="bridge:javascript">Open trusted JavaScript demo</a></p>
+<h2>Protections implemented</h2>
+<div class="panel"><p>Certificate-verified HTTPS, no certificate bypass and no HTTPS-to-HTTP redirect downgrade.</p><p>Network URLs accept only HTTP and HTTPS. Embedded credentials, executable URLs and cross-origin subresources are blocked.</p><p>Strict document, stylesheet, image and script MIME checks. Bounded responses, page transfer accounting and retained image storage.</p><p>Website scripts are off by default. If experimental scripts are enabled, any enforcing CSP header or CSP meta declaration blocks all page scripts and click handlers.</p></div>
+<h2>Read the browser chrome</h2>
+<p>HTTP: UNENCRYPTED means the network connection has no TLS protection. HTTPS transport describes certificate-verified transport only, not a trustworthy website. NAVIGATION FAILED never means a verified connection.</p>
+<p>The footer always starts with NOT SANDBOXED. Website titles cannot change this label. Direction overrides and control characters are removed from titles in browser chrome.</p>
+<h2>What is not implemented</h2>
+<p>No OS sandbox, site isolation, full CSP, CORS, HSTS, safe-browsing service, certificate-management UI, private-network policy or production security audit. The CSP guard is deliberately stricter than CSP and does not implement other CSP directives.</p>
+<p>No full modern-site compatibility, complete JavaScript, forms, persistent cookies/storage, tabs, accessibility or automatic updater. The offline kit includes real dependency sources but does not include Rust toolchains or OS libraries.</p>
+<p>Current limits reduce specific risks; they do not impose a global CPU or memory ceiling. Do not treat this page as a production-security guarantee.</p>
+</body></html>

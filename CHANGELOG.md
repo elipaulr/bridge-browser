@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-14
+
+- Guide welcome-page users through trusted demo and offline security guidance.
+- Fix document MIME-prefix acceptance; require stylesheet and image MIME types.
+- Add per-resource fetch limits, aggregate page-body and retained-image quotas.
+- Block all scripts/handlers when enforcing CSP header/meta is present.
+- Keep security status in chrome independent of page titles and hover text.
+- Distinguish HTTP, HTTPS, built-in and failed loads; filter chrome title controls.
+- Add security regressions and document limits without claiming browser readiness.
+
 ## 0.3.0 — 2026-12-14
 
 - Retain Bridge interpreter state for bounded native click interactions.

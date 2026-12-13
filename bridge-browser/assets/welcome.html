@@ -11,13 +11,17 @@ h2 { font-size:23px; margin:14px 0 8px; }
 .caption { color:#647c8d; font-size:13px; }
 a { color:#007782; font-weight:700; }
 </style></head><body>
-<p class="eyebrow">BRIDGE / INDEPENDENT ENGINE / FIRST CROSSING</p>
+<p class="eyebrow">BRIDGE / INDEPENDENT ENGINE / GUIDED FIRST CROSSING</p>
 <h1>A new way across.</h1>
 <p class="intro">A browser built from first principles. This page is parsed, styled, measured and painted by Bridge itself — not by an embedded web engine.</p>
 <div class="art"><img src="bridge-art.png" width="900" height="210" alt="Two original Bridge spans across a blue landscape"></div>
-<h2>Small engine. Real pixels.</h2>
-<p>Headings, flowing text, links and images now travel through an independent Rust pipeline. Resize the window to see the document reflow.</p>
+<h2>1. Start with trusted content.</h2>
+<p>This is an independent-engine development preview, not a complete or sandboxed browser. Do not use it for email, banking or sign-in. Resize the window to see Bridge's own layout engine reflow.</p>
 <div class="panel"><p class="eyebrow">TAKE THE FIRST CROSSING</p><p>Press <strong>Ctrl+L</strong>, enter an HTTP or HTTPS address, then press Enter. Use the arrows to go back and forward, or the wheel to scroll.</p><p><a href="bridge:welcome">Reload this welcome page</a></p></div>
-<p><a href="bridge:javascript">See Bridge's own JavaScript interpreter in action</a></p>
-<p class="caption">Engine preview 0.3 · Independent JavaScript and click callbacks · External page scripts disabled by default · One tab · No sandbox yet. Use only trusted content.</p>
+<h2>2. Try native interaction.</h2>
+<p><a href="bridge:javascript">Open the trusted JavaScript counter demo</a></p>
+<p>Click the counter and reset controls. Bridge retains interpreter state, updates the DOM and repaints the page without an embedded browser engine.</p>
+<h2>3. Check protections before navigating.</h2>
+<p><a href="bridge:security">Read security and limitations</a></p>
+<p class="caption">Engine preview 0.4 · Website scripts off by default · Strict resource MIME checks and page budgets · HTTP is unencrypted · No sandbox. Trusted content only.</p>
 </body></html>

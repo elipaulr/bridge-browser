@@ -1,0 +1,1 @@
+PASS: native clicks dispatch Bridge callbacks, preserve state, update DOM/title, and reset through onclick

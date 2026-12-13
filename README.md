@@ -1,6 +1,6 @@
 # Bridge Browser
 
-**An independent Rust browser-engine prototype. Version 0.3.0.**
+**An independent Rust browser-engine prototype. Version 0.4.0.**
 
 Bridge tokenizes HTML, constructs its own DOM, parses CSS, computes styles,
 lays out text and images, builds a display list, and rasterizes that list into
@@ -15,6 +15,25 @@ There is no process isolation, sandbox, cookie jar, credential store, or persist
 storage. See [security](docs/SECURITY.md) before using network navigation.
 
 ## Implemented
+
+### Guided welcome and security foundation
+
+The welcome page walks through trusted content, native interaction and the new
+offline `bridge:security` page. Browser chrome keeps a fixed NOT SANDBOXED label,
+distinguishes HTTP/HTTPS/built-in/failed navigation, and removes title controls
+and direction overrides. HTTPS describes transport, not website safety.
+
+Documents require exact supported MIME types; stylesheets require text/css and
+images require image/png or image/jpeg. Page loads account for at most 12 MiB of
+body transfer, 256 KiB per linked stylesheet, and 64 MiB of retained decoded
+images. Individual response and interpreter limits still apply. This is not a
+global memory/CPU bound or a sandbox.
+
+With experimental scripts enabled, any enforcing CSP response header or CSP
+meta declaration blocks all inline/external scripts and click handlers. This is
+a conservative fail-closed guard, not full CSP: source lists, nonces, hashes and
+other directives are not implemented. Report-only policies do not enforce or
+send reports. See [security configuration](docs/SECURITY-CONFIGURATION.md).
 
 - HTML token stream, common/numeric entities, attributes, raw-text elements,
   comments, void elements and limited malformed-markup recovery.
@@ -49,7 +68,7 @@ implemented. This is **not** ECMAScript or modern-site compatibility.
 The runtime has no filesystem, socket, timer, dynamic-evaluation or external
 runtime bridge. Instruction, parser-depth, string, scope and node limits are
 tested. There is still no OS sandbox. See [JavaScript scope and limits](docs/JAVASCRIPT.md).
-Open the welcome page's **See Bridge's own JavaScript interpreter in action**
+Open the welcome page's **Open the trusted JavaScript counter demo**
 link for the embedded trusted demo. No command-line switch is needed for that
 fixed application-authored script; arbitrary website scripts remain disabled.
 The demo's counter and reset buttons now dispatch actual native click callbacks.
@@ -88,7 +107,8 @@ requirement for viewing the delivered preview or downloading the packaged build.
 
 `Ctrl+L`: focus/select the address. `Enter`: navigate. `Escape`: cancel editing.
 `F5`: reload. Mouse wheel / `PageUp` / `PageDown`: scroll. Click links to navigate.
-Bare hostnames use HTTPS. Only HTTP/HTTPS and the built-in `bridge:welcome` page
+Bare hostnames use HTTPS. Only HTTP/HTTPS and the built-in `bridge:welcome`,
+`bridge:javascript` and `bridge:security` pages
 are accepted. There is no search provider, clipboard editing, tab creation,
 fragment scrolling, local-file navigation, or download execution.
 
@@ -105,10 +125,14 @@ The produced executable is a Windows x64 development build. Successful
 cross-linking is **not** evidence that it has been runtime-tested on Windows 11.
 The CI configuration is retained as `docs/engine-ci.yml`. GitHub workflow
 permission was not granted during publication, so CI is **not enabled** in the
-published repository. The source download also includes the activatable workflow
-at `.github/workflows/ci.yml`; activation needs an authorized maintainer.
+published repository. An authorized maintainer can activate the configuration;
+no active workflow is included or silently enabled by this release.
 
 ## Architecture and evidence
+
+- [First run and platform requirements](docs/RUNNING.md)
+- [Current security configuration](docs/SECURITY-CONFIGURATION.md)
+- [Welcome and security milestone](docs/MILESTONE-004.md)
 
 - [Architecture and technology decisions](docs/ARCHITECTURE.md)
 - [Feature compatibility matrix](docs/COMPATIBILITY.md)
