@@ -21,6 +21,8 @@ pub struct Page {
     pub images: HashMap<String, RgbaImage>,
     pub warnings: Vec<String>,
     scripts_ran: bool,
+    script_runtime: Option<bridge_javascript::Runtime>,
+    external_scripts: HashMap<usize, String>,
 }
 impl Page {
     pub fn from_html(url: &str, html: &str) -> Self {
@@ -45,6 +47,8 @@ impl Page {
             images: HashMap::new(),
             warnings: vec![],
             scripts_ran: false,
+            script_runtime: None,
+            external_scripts: HashMap::new(),
         }
     }
     pub fn welcome() -> Self {
@@ -77,9 +81,9 @@ impl Page {
                     .push("JavaScript: script-count limit exceeded".into());
                 break;
             }
-            if self.document.attr(id, "src").is_some() {
+            if self.document.attr(id, "src").is_some() && !self.external_scripts.contains_key(&id) {
                 self.warnings
-                    .push("JavaScript: external scripts are not implemented".into());
+                    .push("JavaScript: external script was not loaded".into());
                 continue;
             }
             let kind = self.document.attr(id, "type").unwrap_or("").trim();
@@ -90,7 +94,11 @@ impl Page {
                 }
                 continue;
             }
-            let source = self.document.text_content(id);
+            let source = self
+                .external_scripts
+                .get(&id)
+                .cloned()
+                .unwrap_or_else(|| self.document.text_content(id));
             source_bytes += source.len();
             if source_bytes > 128 * 1024 {
                 self.warnings
@@ -104,9 +112,36 @@ impl Page {
                 Err(e) => self.warnings.push(format!("JavaScript: {e}")),
             }
         }
-        for line in runtime.console {
+        for line in std::mem::take(&mut runtime.console) {
             self.warnings.push(format!("JavaScript console: {line}"));
         }
+        self.script_runtime = Some(runtime);
+        self.refresh_after_scripts();
+    }
+    pub fn click(&mut self, target: usize) -> bool {
+        let Some(mut runtime) = self.script_runtime.take() else {
+            return false;
+        };
+        let handled = match runtime.dispatch_click(target, &mut self.document) {
+            Ok(handled) => handled,
+            Err(e) => {
+                self.warnings.push(format!("JavaScript click: {e}"));
+                true
+            }
+        };
+        for line in std::mem::take(&mut runtime.console) {
+            self.warnings.push(format!("JavaScript console: {line}"));
+        }
+        if self.warnings.len() > 64 {
+            self.warnings.truncate(64);
+        }
+        self.script_runtime = Some(runtime);
+        if handled {
+            self.refresh_after_scripts();
+        }
+        handled
+    }
+    fn refresh_after_scripts(&mut self) {
         self.title = self
             .document
             .elements("title")
@@ -136,6 +171,13 @@ pub fn escape(s: &str) -> String {
 }
 
 pub fn load(network: &Network, address: &str) -> Result<Page, String> {
+    load_with_scripts(network, address, false)
+}
+pub fn load_with_scripts(
+    network: &Network,
+    address: &str,
+    enable_scripts: bool,
+) -> Result<Page, String> {
     if address == WELCOME {
         return Ok(Page::welcome());
     }
@@ -210,6 +252,50 @@ pub fn load(network: &Network, address: &str) -> Result<Page, String> {
             }
             Err(e) => page.warnings.push(format!("Image skipped: {e}")),
         }
+    }
+    if enable_scripts {
+        let mut total_bytes = 0;
+        for id in page.document.elements("script").into_iter().take(16) {
+            let kind = page.document.attr(id, "type").unwrap_or("").trim();
+            if !matches!(kind, "" | "text/javascript" | "application/javascript") {
+                continue;
+            }
+            let Some(src) = page.document.attr(id, "src") else {
+                continue;
+            };
+            match resolve(base, src).and_then(|u| network.resource(&u, base)) {
+                Ok(response) => {
+                    let mime = response.content_type.split(';').next().unwrap_or("").trim();
+                    if !matches!(
+                        mime,
+                        "text/javascript"
+                            | "application/javascript"
+                            | "application/ecmascript"
+                            | "text/ecmascript"
+                    ) {
+                        page.warnings
+                            .push("JavaScript: external script MIME type rejected".into());
+                        continue;
+                    }
+                    total_bytes += response.body.len();
+                    if total_bytes > 128 * 1024 {
+                        page.warnings
+                            .push("JavaScript: external source budget exceeded".into());
+                        break;
+                    }
+                    match String::from_utf8(response.body) {
+                        Ok(source) => {
+                            page.external_scripts.insert(id, source);
+                        }
+                        Err(_) => page
+                            .warnings
+                            .push("JavaScript: non-UTF8 external script rejected".into()),
+                    }
+                }
+                Err(e) => page.warnings.push(format!("JavaScript resource: {e}")),
+            }
+        }
+        page.run_experimental_scripts();
     }
     Ok(page)
 }

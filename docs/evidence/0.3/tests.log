@@ -1,0 +1,178 @@
+   Compiling bridge-browser v0.3.0 (/workspace/204cfe1a-5115-4ddf-ac1c-d7d04de4c655/work/output/bridge-browser/bridge-browser)
+    Finished `test` profile [unoptimized] target(s) in 1.37s
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-browser/5029a36fca61c205/out/bridge_browser-5029a36fca61c205)
+
+running 4 tests
+test tests::history_truncates_forward ... ok
+test tests::navigation_validation ... ok
+test tests::errors_do_not_inject_html ... ok
+test tests::welcome_pipeline ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running unittests src/main.rs (/tmp/bridge-target/debug/build/bridge-browser/cc955b22110563b2/out/bridge_browser-cc955b22110563b2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/external_scripts.rs (/tmp/bridge-target/debug/build/bridge-browser/6e448e21823a39d7/out/external_scripts-6e448e21823a39d7)
+
+running 4 tests
+test disabled_scripts_are_not_downloaded_or_executed ... ok
+test cross_origin_script_is_not_fetched ... ok
+test non_javascript_mime_is_rejected ... ok
+test external_inline_order_and_click_callback_are_integrated ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/javascript.rs (/tmp/bridge-target/debug/build/bridge-browser/bfc639096a7952d8/out/javascript-bfc639096a7952d8)
+
+running 7 tests
+test built_in_demo_runs_once_without_external_script_opt_in ... ok
+test default_does_not_execute_scripts ... ok
+test disabled_runtime_does_not_execute_click_attributes ... ok
+test page_is_send_for_navigation_workers ... ok
+test click_updates_reflow_and_runtime_state_persists ... ok
+test page_reports_errors_and_stays_renderable ... ok
+test script_mutations_reach_bridge_layout_and_pixels ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+
+     Running tests/pipeline.rs (/tmp/bridge-target/debug/build/bridge-browser/dad565b34aae35fd/out/pipeline-dad565b34aae35fd)
+
+running 4 tests
+test cross_origin_resource_redirect_is_blocked_before_fetch ... ok
+test malformed_inputs_remain_renderable ... ok
+test http_page_styles_image_and_rendering ... ok
+test responsive_layout_reflows_and_pixels_are_deterministic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-css/2de2e896b2973d2c/out/bridge_css-2de2e896b2973d2c)
+
+running 5 tests
+test tests::lexer_has_symbols ... ok
+test tests::cascade_and_inheritance ... ok
+test tests::parser_quotes_and_at_rules ... ok
+test tests::source_order_and_inline ... ok
+test tests::reparented_nodes_inherit_from_newer_parent ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-dom/d37b34db87a85688/out/bridge_dom-d37b34db87a85688)
+
+running 1 test
+test tests::rejects_cycles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-html/18813b660ade45a2/out/bridge_html-18813b660ade45a2)
+
+running 6 tests
+test tests::comments_rawtext_and_void ... ok
+test tests::attributes_and_entities ... ok
+test tests::depth_is_bounded ... ok
+test tests::rawtext_end_boundary ... ok
+test tests::recovery_and_unicode ... ok
+test tests::deterministic_malformed_unicode_corpus ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-javascript/4317c8c7d3c48314/out/bridge_javascript-4317c8c7d3c48314)
+
+running 18 tests
+test tests::arithmetic_and_precedence ... ok
+test tests::branches_loop_and_scope ... ok
+test tests::click_callbacks_preserve_lexical_state_and_bubble ... ok
+test tests::click_limits_and_detached_targets ... ok
+test tests::const_and_unknown_binding_errors ... ok
+test tests::detached_nodes_are_not_queried ... ok
+test tests::functions_closures_and_return ... ok
+test tests::infinite_loop_is_bounded ... ok
+test tests::dom_mutation_creation_and_cycles ... ok
+test tests::lexer_strings_comments_unicode ... ok
+test tests::listener_types_duplicates_and_caps ... ok
+test tests::malformed_and_unsupported_syntax ... ok
+test tests::queries_validate_selector_subset ... ok
+test tests::recursion_and_parser_depth_are_bounded ... ok
+test tests::retained_text_and_scope_budgets ... ok
+test tests::scripts_share_globals_and_budget ... ok
+test tests::short_circuit_and_math ... ok
+test tests::string_and_node_limits ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-layout/073c5cf0959bc913/out/bridge_layout-073c5cf0959bc913)
+
+running 2 tests
+test tests::wraps_and_hides ... ok
+test tests::hit_test ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-networking/b3b97d6627a676fc/out/bridge_networking-b3b97d6627a676fc)
+
+running 3 tests
+test tests::refuses_oversized_header ... ok
+test tests::real_http_and_redirect ... ok
+test tests::urls_and_origins ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/bridge-target/debug/build/bridge-rendering/b01a98d38d0f57d9/out/bridge_rendering-b01a98d38d0f57d9)
+
+running 2 tests
+test tests::clips_and_blends ... ok
+test tests::invalid_image_is_error ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_browser
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_css
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_dom
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_html
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_javascript
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_layout
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_networking
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests bridge_rendering
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,5 +1,5 @@
 use bridge_dom::{Document, NodeId, NodeKind};
-use std::{collections::HashMap, rc::Rc};
+use std::{collections::HashMap, sync::Arc};
 
 const MAX_SOURCE: usize = 128 * 1024;
 const MAX_TOKENS: usize = 20_000;
@@ -191,7 +191,7 @@ enum Expr {
 #[derive(Clone, Debug)]
 enum Statement {
     Declare(String, bool, Expr),
-    Function(String, Rc<Function>),
+    Function(String, Arc<Function>),
     Expression(Expr),
     Block(Vec<Statement>),
     If(Expr, Box<Statement>, Option<Box<Statement>>),
@@ -321,7 +321,7 @@ impl Parser {
             self.function_depth -= 1;
             return Ok(Statement::Function(
                 name,
-                Rc::new(Function { params, body }),
+                Arc::new(Function { params, body }),
             ));
         }
         if self.eat("if") {
@@ -552,7 +552,7 @@ struct Scope {
     bindings: HashMap<String, Binding>,
 }
 struct Closure {
-    function: Rc<Function>,
+    function: Arc<Function>,
     scope: usize,
 }
 enum Flow {
@@ -578,6 +578,8 @@ impl Default for Limits {
 pub struct Runtime {
     scopes: Vec<Scope>,
     functions: Vec<Closure>,
+    listeners: HashMap<NodeId, Vec<usize>>,
+    listener_count: usize,
     remaining: usize,
     text_remaining: usize,
     limits: Limits,
@@ -615,6 +617,8 @@ impl Runtime {
                 bindings,
             }],
             functions: vec![],
+            listeners: HashMap::new(),
+            listener_count: 0,
             remaining: limits.steps,
             text_remaining: 1024 * 1024,
             limits,
@@ -627,6 +631,46 @@ impl Runtime {
         }
         self.text_remaining -= size;
         Ok(())
+    }
+    pub fn dispatch_click(&mut self, target: NodeId, document: &mut Document) -> Result<bool> {
+        if target >= document.nodes.len() {
+            return Err(error("Invalid click target"));
+        }
+        let mut path = vec![];
+        let mut ancestor = Some(target);
+        while let Some(id) = ancestor {
+            if path.len() >= 256 {
+                return Err(error("Event path depth exceeded"));
+            }
+            path.push(id);
+            ancestor = document.nodes[id].parent;
+        }
+        if path.last() != Some(&0) {
+            return Ok(false);
+        }
+        let mut handled = false;
+        for id in path {
+            self.tick(0)?;
+            if let Some(source) = document.attr(id, "onclick").map(str::to_owned) {
+                if source.len() > 16 * 1024 {
+                    return Err(error("Click handler source limit exceeded"));
+                }
+                let program = parse(&source)?;
+                self.execute(&program, document)?;
+                handled = true;
+            }
+            let listeners = self.listeners.get(&id).cloned().unwrap_or_default();
+            for function in listeners {
+                self.eval(
+                    &Expr::Call(Box::new(Expr::Literal(Value::Function(function))), vec![]),
+                    0,
+                    document,
+                    0,
+                )?;
+                handled = true;
+            }
+        }
+        Ok(handled)
     }
     fn retain(&mut self, value: &Value) -> Result<()> {
         if let Value::String(text) = value {
@@ -918,7 +962,9 @@ impl Runtime {
                 "tagName" => Ok(Value::String(
                     doc.tag(id).unwrap_or("").to_ascii_uppercase(),
                 )),
-                "setAttribute" | "getAttribute" | "appendChild" => builtin(name, Some(id)),
+                "setAttribute" | "getAttribute" | "appendChild" | "addEventListener" => {
+                    builtin(name, Some(id))
+                }
                 _ => Err(error("Unsupported element property")),
             },
             Value::Console if name == "log" => builtin("console.log", None),
@@ -1116,6 +1162,28 @@ impl Runtime {
                 )
                 .map(|v| Value::String(v.into()))
                 .unwrap_or(Value::Null)),
+            "addEventListener" => {
+                let node = node.ok_or_else(|| error("Missing element receiver"))?;
+                if arg(0).text() != "click" {
+                    return Err(error("Only click event listeners are implemented"));
+                }
+                let Value::Function(function) = arg(1) else {
+                    return Err(error("Listener must be a Bridge function"));
+                };
+                if self
+                    .listeners
+                    .get(&node)
+                    .is_some_and(|v| v.contains(&function))
+                {
+                    return Ok(Value::Undefined);
+                }
+                if self.listener_count >= 64 {
+                    return Err(error("Event listener budget exhausted"));
+                }
+                self.listeners.entry(node).or_default().push(function);
+                self.listener_count += 1;
+                Ok(Value::Undefined)
+            }
             "appendChild" => {
                 let parent = node.ok_or_else(|| error("Missing element receiver"))?;
                 let Value::Node(child) = arg(0) else {
@@ -1201,6 +1269,86 @@ mod tests {
                 .is_err());
         }
         assert!(parse("var x=1;").is_err());
+    }
+    #[test]
+    fn click_callbacks_preserve_lexical_state_and_bubble() {
+        let mut d = Document::default();
+        let parent = d.append(
+            0,
+            NodeKind::Element {
+                tag: "div".into(),
+                attrs: Default::default(),
+            },
+        );
+        let button = d.append(
+            parent,
+            NodeKind::Element {
+                tag: "button".into(),
+                attrs: Default::default(),
+            },
+        );
+        d.set_attribute(button, "id", "go");
+        d.set_attribute(parent, "onclick", "count=count+10;");
+        let mut r = Runtime::default();
+        r.execute(&parse("let count=0;function increment(){count=count+1;}document.getElementById('go').addEventListener('click',increment);").unwrap(),&mut d).unwrap();
+        assert!(r.dispatch_click(button, &mut d).unwrap());
+        assert_eq!(r.global("count").unwrap().text(), "11");
+        r.dispatch_click(button, &mut d).unwrap();
+        assert_eq!(r.global("count").unwrap().text(), "22");
+    }
+    #[test]
+    fn click_limits_and_detached_targets() {
+        let mut d = Document::default();
+        let id = d.append(
+            0,
+            NodeKind::Element {
+                tag: "p".into(),
+                attrs: Default::default(),
+            },
+        );
+        d.set_attribute(id, "onclick", "while(true){}");
+        let mut r = Runtime::new(Limits {
+            steps: 100,
+            ..Limits::default()
+        });
+        assert!(r
+            .dispatch_click(id, &mut d)
+            .unwrap_err()
+            .0
+            .contains("budget"));
+        assert!(r.dispatch_click(999, &mut d).is_err());
+        d.nodes[id].parent = None;
+        assert!(!Runtime::default().dispatch_click(id, &mut d).unwrap());
+    }
+    #[test]
+    fn listener_types_duplicates_and_caps() {
+        let mut d = Document::default();
+        let id = d.append(
+            0,
+            NodeKind::Element {
+                tag: "p".into(),
+                attrs: Default::default(),
+            },
+        );
+        d.set_attribute(id, "id", "p");
+        let mut r = Runtime::default();
+        r.execute(&parse("function f(){}const p=document.getElementById('p');p.addEventListener('click',f);p.addEventListener('click',f);").unwrap(),&mut d).unwrap();
+        assert_eq!(r.listener_count, 1);
+        for source in [
+            "p.addEventListener('load',f);",
+            "p.addEventListener('click',2);",
+        ] {
+            assert!(r.execute(&parse(source).unwrap(), &mut d).is_err());
+        }
+        r.listener_count = 64;
+        assert!(r
+            .execute(
+                &parse("function g(){}p.addEventListener('click',g);").unwrap(),
+                &mut d
+            )
+            .unwrap_err()
+            .0
+            .contains("listener budget"));
     }
     #[test]
     fn arithmetic_and_precedence() {

@@ -5,6 +5,11 @@ independent JavaScript lexer/parser/interpreter and explicit opt-in DOM bindings
 see JAVASCRIPT.md and MILESTONE-002.md. Process isolation and traced GC are still
 unimplemented. Statements about JavaScript absence below describe the 0.1 baseline.
 
+Version 0.3 retains the independent interpreter in each loaded Page. Native mouse
+coordinates enter Bridge layout hit testing, then bounded click dispatch, DOM
+mutation, style recomputation and framebuffer reflow. Same-origin external script
+loading is explicitly opt-in. See MILESTONE-003.md for validation and limitations.
+
 ## Scope and trust boundary
 
 Build an independent engine ecosystem incrementally. The delivered milestone

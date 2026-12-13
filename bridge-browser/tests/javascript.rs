@@ -1,4 +1,40 @@
 use bridge_browser::{Page, BOLD_FONT, FONT};
+
+#[test]
+fn click_updates_reflow_and_runtime_state_persists() {
+    let mut page = Page::javascript_demo();
+    let button = page.document.elements("button")[0];
+    assert!(page.click(button));
+    assert_eq!(page.title, "Bridge clicks: 1");
+    assert!(page.click(button));
+    assert_eq!(page.title, "Bridge clicks: 2");
+    let reset = page.document.elements("button")[1];
+    assert!(page.click(reset));
+    assert_eq!(page.title, "Bridge clicks: 0");
+    let list = page.layout(900.0, &Painter::new(FONT, BOLD_FONT).unwrap());
+    assert!(list.hits.iter().any(|(_, id)| *id == button));
+    assert!(list
+        .commands
+        .iter()
+        .any(|c| matches!(c,Command::Text {text,..} if text=="count:")));
+}
+
+#[test]
+fn disabled_runtime_does_not_execute_click_attributes() {
+    let mut page = Page::from_html(
+        "bridge:fixture",
+        "<title>Off</title><button onclick=\"document.title='bad';\">Click</button>",
+    );
+    let button = page.document.elements("button")[0];
+    assert!(!page.click(button));
+    assert_eq!(page.title, "Off");
+}
+
+#[test]
+fn page_is_send_for_navigation_workers() {
+    fn assert_send<T: Send>() {}
+    assert_send::<Page>();
+}
 use bridge_layout::Command;
 use bridge_rendering::Painter;
 

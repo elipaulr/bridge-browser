@@ -21,8 +21,10 @@ Do not use this version for email, banking, authentication or arbitrary browsing
   at most 16 image candidates and eight linked stylesheet candidates.
 - Bounded request queue and no parallel unbounded navigation spawning.
 - Scripts are disabled by default. The opt-in Bridge interpreter has its own
-  parser/instruction/string/scope/node bounds and no socket/filesystem/timer APIs;
-  it is **not a sandbox**. Only trusted inline test scripts are supported.
+  parser/instruction/string/scope/node/listener bounds and no socket/filesystem/timer APIs;
+  it is **not a sandbox**. Enabled external scripts are same-origin only, bounded,
+  UTF-8 and JavaScript-MIME checked. Click callbacks use the same lifetime budget.
+  Only trusted test content should be used; default website scripts stay disabled.
 - No native extensions, downloads execution, cookies, persistent
   credentials, permissions, or automatic update code.
 - Error strings are escaped before being passed to the HTML parser.
