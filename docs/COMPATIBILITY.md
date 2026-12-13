@@ -1,4 +1,4 @@
-# Compatibility matrix — 0.3
+# Compatibility matrix — 0.4
 
 Status means tested subset, not conformance to an entire standard.
 
@@ -18,6 +18,9 @@ Status means tested subset, not conformance to an entire standard.
 | Forms / media / canvas | Not implemented | All |
 | HTTP/HTTPS loading | Working subset | Library transport; no cookie jar, cache or HTTP/3 |
 | Same-origin resource restriction | Prototype policy | Not Fetch/CORS/CSP conformance |
+| Strict MIME and page-resource quotas | Implemented subset | Restrictive; missing/wrong MIME blocked; not global CPU/memory bounds |
+| CSP script guard | Fail-closed guard | Blocks all scripts for any enforcing header/meta; not full CSP or other directives |
+| Welcome / security guidance | Built-in offline pages | No certificate management, sandbox or audited phishing protection |
 | History / address / scrolling | Working subset | One tab; no fragments, download UI or session restore |
 | Independent JavaScript AST interpreter | Experimental opt-in subset | No objects/arrays, var, hoisting, modules, promises or Test262 score |
 | External scripts | Same-origin opt-in subset | JavaScript MIME required; after document load; no async/defer/module scheduling |

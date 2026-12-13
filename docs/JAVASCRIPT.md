@@ -1,4 +1,10 @@
-# Bridge JavaScript — independent implementation, 0.3
+# Bridge JavaScript — independent implementation, 0.4
+
+Version 0.4 adds a conservative CSP guard. Any enforcing CSP response header or
+CSP meta declaration blocks all page script loading/execution and click handlers,
+even with the developer flag enabled. No runtime is created for a guarded page.
+This is intentionally stricter than CSP and is not full CSP support. Report-only
+headers do not enforce or send reports. See SECURITY-CONFIGURATION.md.
 
 This crate imports **only bridge-dom**. No V8, JavaScriptCore, SpiderMonkey, Boa,
 QuickJS, Deno or another JavaScript runtime is involved. Rust's standard library

@@ -2,6 +2,15 @@
 
 No dates or completion percentages are promised.
 
+## Delivered build milestones
+
+The build reports MILESTONE-001 through MILESTONE-004 record working increments,
+not completion of every acceptance gate below. Builds 0.2/0.3 add the independent
+interpreter and persistent click interactions. Build 0.4 adds guided welcome,
+offline security information, strict MIME handling, resource quotas and a
+conservative script-blocking CSP guard. OS sandboxing, full CSP, standards
+conformance and production-readiness gates remain open.
+
 ## M001 — Static-page foundation
 
 Independent parsing/DOM/CSS/layout/painting, native window, verified HTTP/HTTPS,

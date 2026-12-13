@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 use bridge_browser::{
-    load_with_scripts, normalize_address, History, Page, BOLD_FONT, FONT, JAVASCRIPT_DEMO, WELCOME,
+    load_with_scripts, normalize_address, History, Page, BOLD_FONT, FONT, JAVASCRIPT_DEMO,
+    SECURITY, WELCOME,
 };
 use bridge_css::Color;
 use bridge_layout::Rect;
@@ -31,6 +32,7 @@ fn chrome(
     address: &str,
     title: &str,
     status: &str,
+    security_status: &str,
     editing: bool,
     back: bool,
     forward: bool,
@@ -90,7 +92,10 @@ fn chrome(
         Color(255, 255, 255, 255),
         0,
     );
-    let title: String = title.chars().take(27).collect();
+    let title: String = bridge_browser::security::display_text(title)
+        .chars()
+        .take(27)
+        .collect();
     p.text(b, w, h, 180.0, 19.0, &title, 12.0, false, ink, 0);
     if w > 680 {
         p.text(
@@ -99,7 +104,7 @@ fn chrome(
             h,
             w as f32 - 172.0,
             20.0,
-            "ENGINE PREVIEW 0.3",
+            "ENGINE PREVIEW 0.4",
             10.0,
             true,
             muted,
@@ -181,7 +186,11 @@ fn chrome(
         0,
     );
     let count = w.saturating_sub(30) / 6;
-    let status: String = status.chars().take(count).collect();
+    let status: String =
+        bridge_browser::security::display_text(&format!("{security_status} | {status}"))
+            .chars()
+            .take(count)
+            .collect();
     p.text(
         b,
         w,
@@ -199,7 +208,7 @@ fn chrome(
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help") {
-        println!("Bridge 0.3 engine preview: [--url HTTP_URL] [--render HTML_FILE --output PNG] [--snapshot --output PNG] [--smoke --frames N --output PNG] [--enable-experimental-js (TRUSTED CONTENT ONLY; NOT SANDBOXED)]");
+        println!("Bridge 0.4 engine preview: [--url HTTP_URL] [--render HTML_FILE --output PNG] [--snapshot --output PNG] [--smoke --frames N --output PNG] [--enable-experimental-js (TRUSTED CONTENT ONLY; NOT SANDBOXED)]");
         return Ok(());
     }
     let value = |flag: &str| {
@@ -245,6 +254,7 @@ fn run() -> Result<(), String> {
             &page.url,
             &page.title,
             &format!("Independent engine | {js_label} | NOT SANDBOXED — trusted content only"),
+            &page.security_status(experimental_js),
             false,
             false,
             false,
@@ -329,7 +339,10 @@ fn run() -> Result<(), String> {
                 list.commands.len(),
                 page.warnings.len()
             );
-            window.set_title(&format!("{} — Bridge", page.title));
+            window.set_title(&format!(
+                "{} — Bridge",
+                bridge_browser::security::display_text(&page.title)
+            ));
         }
         let ctrl = window.is_key_down(Key::LeftCtrl) || window.is_key_down(Key::RightCtrl);
         if ctrl && window.is_key_pressed(Key::L, KeyRepeat::No) {
@@ -395,7 +408,10 @@ fn run() -> Result<(), String> {
                     if let Some(node) = list.node_at(x, y - TOP as f32 + scroll) {
                         if page.click(node) {
                             list = page.layout(w as f32, &painter);
-                            window.set_title(&format!("{} — Bridge", page.title));
+                            window.set_title(&format!(
+                                "{} — Bridge",
+                                bridge_browser::security::display_text(&page.title)
+                            ));
                             status = format!(
                                 "{} · {} script/resource warnings · NOT SANDBOXED",
                                 page.title,
@@ -409,7 +425,7 @@ fn run() -> Result<(), String> {
                         status = format!("Link: {link}");
                     }
                     if mouse && !last_mouse && !busy {
-                        if link == WELCOME || link == JAVASCRIPT_DEMO {
+                        if link == WELCOME || link == JAVASCRIPT_DEMO || link == SECURITY {
                             target = Some(link.into());
                             commit_history = true;
                         } else if link.starts_with('#') {
@@ -475,6 +491,7 @@ fn run() -> Result<(), String> {
             &address,
             &page.title,
             &status,
+            &page.security_status(experimental_js),
             editing,
             history.can_back(),
             history.can_forward(),

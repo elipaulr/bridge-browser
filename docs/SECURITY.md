@@ -16,6 +16,17 @@ Do not use this version for email, banking, authentication or arbitrary browsing
 - Same-origin-only subresources, including every resource redirect. This is a
   deliberately restrictive prototype policy, **not a CORS implementation**.
 - Response/decompressed-body cap: 4 MiB; connect and request timeouts.
+- Strict MIME checks before document, stylesheet and image interpretation.
+- Per-page body accounting of 12 MiB; 256 KiB per linked stylesheet; 64 MiB
+  retained decoded-image storage. Failed fetches conservatively reserve their
+  request allowance. Limits cover retained bodies, not headers, TCP bytes or
+  transient decoder allocations, and do not replace a global resource budget.
+- Any enforcing CSP header or CSP meta declaration blocks all page scripts and
+  click handlers, including when experimental JavaScript is requested. This is
+  a restrictive guard, not a CSP implementation. No non-script CSP directives,
+  source lists, nonce/hash semantics or policy reports are implemented.
+- Offline built-in security page; fixed chrome security labels; control/bidi
+  override filtering in chrome titles. This is not complete phishing protection.
 - HTML arena cap: 100,000 nodes; parser and layout depth caps: 256.
 - Image decoder caps: 4096×4096 and 64 MiB decoder allocation per image;
   at most 16 image candidates and eight linked stylesheet candidates.
@@ -38,7 +49,7 @@ Do not use this version for email, banking, authentication or arbitrary browsing
   OS sandbox, site isolation, IPC boundary or crash containment.
 - User-entered URLs can access local/private network hosts. There is no DNS
   rebinding or private-network-access policy; local HTTP fixture tests use this.
-- There is no CSP, CORS, mixed-content standard implementation, safe-browsing
+- There is no full CSP, CORS, mixed-content standard implementation, safe-browsing
   service, HSTS database, permissions model or audited same-origin DOM policy.
 - TLS is verified using the infrastructure library's trusted roots. Certificate
   UI, revocation guarantees and system enterprise-root support are not provided.

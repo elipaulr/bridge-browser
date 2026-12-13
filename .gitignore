@@ -1,4 +1,5 @@
 /target/
+__pycache__/
 *.png
 !bridge-browser/assets/*.png
 *.log

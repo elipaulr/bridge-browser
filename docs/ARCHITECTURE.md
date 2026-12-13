@@ -10,6 +10,11 @@ coordinates enter Bridge layout hit testing, then bounded click dispatch, DOM
 mutation, style recomputation and framebuffer reflow. Same-origin external script
 loading is explicitly opt-in. See MILESTONE-003.md for validation and limitations.
 
+Version 0.4 adds page-resource accounting, exact MIME checks and conservative
+script blocking on enforcing CSP header/meta declarations. Built-in security
+guidance and fixed chrome status describe current restrictions without implying
+OS sandboxing. See SECURITY-CONFIGURATION.md and MILESTONE-004.md.
+
 ## Scope and trust boundary
 
 Build an independent engine ecosystem incrementally. The delivered milestone

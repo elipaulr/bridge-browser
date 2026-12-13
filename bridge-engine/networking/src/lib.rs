@@ -6,6 +6,7 @@ pub const MAX_BODY: usize = 4 * 1024 * 1024;
 pub struct Response {
     pub url: Url,
     pub content_type: String,
+    pub enforcing_csp: bool,
     pub body: Vec<u8>,
 }
 #[derive(Clone)]
@@ -35,7 +36,11 @@ pub fn same_origin(a: &Url, b: &Url) -> bool {
 impl Network {
     pub fn new() -> Result<Self, String> {
         let client = Client::builder()
-            .user_agent("Bridge/0.1 (independent experimental engine)")
+            .user_agent(concat!(
+                "Bridge/",
+                env!("CARGO_PKG_VERSION"),
+                " (independent experimental engine)"
+            ))
             .timeout(Duration::from_secs(15))
             .connect_timeout(Duration::from_secs(5))
             .redirect(Policy::custom(|attempt| {
@@ -60,22 +65,33 @@ impl Network {
         Ok(Self { client })
     }
     pub fn get(&self, url: &Url) -> Result<Response, String> {
-        self.fetch(url, None)
+        self.fetch(url, None, MAX_BODY)
     }
     pub fn resource(&self, url: &Url, document: &Url) -> Result<Response, String> {
+        self.resource_limited(url, document, MAX_BODY)
+    }
+    pub fn resource_limited(
+        &self,
+        url: &Url,
+        document: &Url,
+        limit: usize,
+    ) -> Result<Response, String> {
         if !same_origin(url, document) {
             return Err("Cross-origin subresources are disabled in this prototype".into());
         }
-        self.fetch(url, Some(document))
+        self.fetch(url, Some(document), limit.min(MAX_BODY))
     }
-    fn fetch(&self, url: &Url, origin: Option<&Url>) -> Result<Response, String> {
+    fn fetch(&self, url: &Url, origin: Option<&Url>, limit: usize) -> Result<Response, String> {
+        if limit == 0 {
+            return Err("Resource budget exhausted".into());
+        }
         validate(url)?;
         let client = if let Some(origin) = origin {
             let origin = origin.clone();
             Client::builder()
                 .timeout(Duration::from_secs(10))
                 .connect_timeout(Duration::from_secs(5))
-                .user_agent("Bridge/0.1")
+                .user_agent(concat!("Bridge/", env!("CARGO_PKG_VERSION")))
                 .redirect(Policy::custom(move |attempt| {
                     if attempt.previous().len() >= 5 {
                         return attempt.error("Redirect limit exceeded");
@@ -99,12 +115,10 @@ impl Network {
             .map_err(|e| e.to_string())?
             .error_for_status()
             .map_err(|e| e.to_string())?;
-        if response
-            .content_length()
-            .is_some_and(|n| n > MAX_BODY as u64)
-        {
-            return Err("Response exceeds 4 MiB limit".into());
+        if response.content_length().is_some_and(|n| n > limit as u64) {
+            return Err(format!("Response exceeds {limit}-byte limit"));
         }
+        let enforcing_csp = response.headers().contains_key("content-security-policy");
         let final_url = response.url().clone();
         let content_type = response
             .headers()
@@ -114,15 +128,16 @@ impl Network {
             .into();
         let mut body = vec![];
         response
-            .take(MAX_BODY as u64 + 1)
+            .take(limit as u64 + 1)
             .read_to_end(&mut body)
             .map_err(|e| e.to_string())?;
-        if body.len() > MAX_BODY {
-            return Err("Response exceeds 4 MiB limit".into());
+        if body.len() > limit {
+            return Err(format!("Response exceeds {limit}-byte limit"));
         }
         Ok(Response {
             url: final_url,
             content_type,
+            enforcing_csp,
             body,
         })
     }
@@ -189,6 +204,37 @@ mod tests {
             .get(&Url::parse(&format!("http://{addr}")).unwrap())
             .unwrap_err()
             .contains("limit"));
+        server.join().unwrap();
+    }
+    #[test]
+    fn chunked_response_is_bounded_without_content_length() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0; 4096];
+            assert!(stream.read(&mut request).unwrap() > 0);
+            stream.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: text/css\r\nConnection: close\r\n\r\n5\r\n12345\r\n0\r\n\r\n").unwrap();
+        });
+        assert!(Network::new()
+            .unwrap()
+            .resource_limited(&url, &url, 4)
+            .unwrap_err()
+            .contains("4-byte limit"));
+        server.join().unwrap();
+    }
+    #[test]
+    fn cross_origin_resource_redirect_is_not_followed() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0; 4096];
+            assert!(stream.read(&mut request).unwrap() > 0);
+            stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/blocked\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        });
+        let error = Network::new().unwrap().resource(&url, &url).unwrap_err();
+        assert!(error.contains("redirect"));
         server.join().unwrap();
     }
 }

@@ -6,8 +6,12 @@ use bridge_rendering::decode_image;
 use image::RgbaImage;
 use std::collections::HashMap;
 
+pub mod security;
+use security::{mime, ResourceBudget, MAX_STYLESHEET_BYTES};
+
 pub const WELCOME: &str = "bridge:welcome";
 pub const JAVASCRIPT_DEMO: &str = "bridge:javascript";
+pub const SECURITY: &str = "bridge:security";
 pub const HOME_HTML: &str = include_str!("../assets/welcome.html");
 pub const FONT: &[u8] = include_bytes!("../assets/BridgeSans.ttf");
 pub const BOLD_FONT: &[u8] = include_bytes!("../assets/BridgeSans-Bold.ttf");
@@ -23,6 +27,8 @@ pub struct Page {
     scripts_ran: bool,
     script_runtime: Option<bridge_javascript::Runtime>,
     external_scripts: HashMap<usize, String>,
+    scripts_blocked_by_policy: bool,
+    navigation_failed: bool,
 }
 impl Page {
     pub fn from_html(url: &str, html: &str) -> Self {
@@ -38,6 +44,11 @@ impl Page {
             rules.extend(bridge_css::parse(&document.text_content(id)));
         }
         let styles = bridge_css::compute(&document, &rules);
+        let scripts_blocked_by_policy = document.elements("meta").into_iter().any(|id| {
+            document
+                .attr(id, "http-equiv")
+                .is_some_and(|value| value.eq_ignore_ascii_case("content-security-policy"))
+        });
         Self {
             url: url.into(),
             title,
@@ -49,6 +60,8 @@ impl Page {
             scripts_ran: false,
             script_runtime: None,
             external_scripts: HashMap::new(),
+            scripts_blocked_by_policy,
+            navigation_failed: false,
         }
     }
     pub fn welcome() -> Self {
@@ -67,7 +80,45 @@ impl Page {
         page.run_experimental_scripts();
         page
     }
+    pub fn security() -> Self {
+        Self::from_html(SECURITY, include_str!("../assets/security.html"))
+    }
+    pub fn security_status(&self, enable_scripts: bool) -> String {
+        let transport = if self.navigation_failed {
+            "NAVIGATION FAILED"
+        } else if matches!(self.url.as_str(), WELCOME | JAVASCRIPT_DEMO | SECURITY) {
+            "BUILT-IN PAGE"
+        } else if self.url.starts_with("https://") {
+            "HTTPS transport (not a safety guarantee)"
+        } else if self.url.starts_with("http://") {
+            "HTTP: UNENCRYPTED"
+        } else {
+            "DEVELOPER CONTENT"
+        };
+        let scripts = if self.scripts_blocked_by_policy {
+            "Scripts blocked: CSP guard"
+        } else if self.url == JAVASCRIPT_DEMO {
+            "Trusted demo scripts"
+        } else if enable_scripts && self.script_runtime.is_some() {
+            "EXPERIMENTAL scripts on"
+        } else {
+            "Page scripts off"
+        };
+        format!(
+            "NOT SANDBOXED | {transport} | {scripts} | {} warnings",
+            self.warnings.len()
+        )
+    }
     pub fn run_experimental_scripts(&mut self) {
+        if self.scripts_blocked_by_policy {
+            if !self.scripts_ran {
+                self.warnings.push(
+                    "Scripts blocked by conservative CSP guard; full CSP is not implemented".into(),
+                );
+            }
+            self.scripts_ran = true;
+            return;
+        }
         if self.scripts_ran {
             return;
         }
@@ -160,7 +211,9 @@ impl Page {
         bridge_layout::layout(&self.document, &self.styles, width, measure, &sizes)
     }
     pub fn error(url: &str, error: &str) -> Self {
-        Self::from_html(url,&format!("<title>Navigation failed</title><style>body{{padding:40px}} h1{{color:#8c3146}}</style><h1>Navigation failed</h1><p>{}</p><p>Check the address or connection, then use Reload to try again.</p>",escape(error)))
+        let mut page = Self::from_html(url,&format!("<title>Navigation failed</title><style>body{{padding:40px}} h1{{color:#8c3146}}</style><h1>Navigation failed</h1><p>{}</p><p>Check the address or connection, then use Reload to try again.</p><p><a href='bridge:security'>Review security and limitations</a></p>",escape(error)));
+        page.navigation_failed = true;
+        page
     }
 }
 pub fn escape(s: &str) -> String {
@@ -184,26 +237,31 @@ pub fn load_with_scripts(
     if address == JAVASCRIPT_DEMO {
         return Ok(Page::javascript_demo());
     }
+    if address == SECURITY {
+        return Ok(Page::security());
+    }
     let url = Url::parse(address).map_err(|e| e.to_string())?;
     let response = network.get(&url)?;
-    if !response.content_type.is_empty()
-        && !response.content_type.starts_with("text/html")
-        && !response.content_type.starts_with("application/xhtml+xml")
-        && !response.content_type.starts_with("text/plain")
-    {
+    let document_mime = mime(&response.content_type);
+    if !matches!(
+        document_mime.as_str(),
+        "text/html" | "application/xhtml+xml" | "text/plain"
+    ) {
         return Err(format!(
             "Unsupported document type: {}",
             response.content_type
         ));
     }
+    let mut budget = ResourceBudget::new(response.body.len());
     let html = String::from_utf8(response.body)
         .map_err(|_| "Only UTF-8 documents are currently supported")?;
-    let source = if response.content_type.starts_with("text/plain") {
+    let source = if document_mime == "text/plain" {
         format!("<p>{}</p>", escape(&html))
     } else {
         html
     };
     let mut page = Page::from_html(response.url.as_str(), &source);
+    page.scripts_blocked_by_policy |= response.enforcing_csp;
     let base = &response.url;
     page.rules.clear();
     let mut linked_sheets = 0;
@@ -222,11 +280,19 @@ pub fn load_with_scripts(
                 continue;
             };
             linked_sheets += 1;
-            match resolve(base, sheet).and_then(|u| network.resource(&u, base)) {
-                Ok(response) => match String::from_utf8(response.body) {
-                    Ok(css) => page.rules.extend(bridge_css::parse(&css)),
-                    Err(_) => page.warnings.push("Non-UTF8 stylesheet skipped".into()),
-                },
+            match resolve(base, sheet)
+                .and_then(|u| budget.fetch(network, &u, base, MAX_STYLESHEET_BYTES))
+            {
+                Ok(response) => {
+                    if mime(&response.content_type) != "text/css" {
+                        page.warnings.push("Stylesheet MIME type rejected".into());
+                        continue;
+                    }
+                    match String::from_utf8(response.body) {
+                        Ok(css) => page.rules.extend(bridge_css::parse(&css)),
+                        Err(_) => page.warnings.push("Non-UTF8 stylesheet skipped".into()),
+                    }
+                }
                 Err(e) => page.warnings.push(format!("Stylesheet skipped: {e}")),
             }
         }
@@ -244,16 +310,24 @@ pub fn load_with_scripts(
             continue;
         }
         match resolve(base, &source)
-            .and_then(|u| network.resource(&u, base))
-            .and_then(|r| decode_image(&r.body))
-        {
+            .and_then(|u| budget.fetch(network, &u, base, bridge_networking::MAX_BODY))
+            .and_then(|r| {
+                if !matches!(mime(&r.content_type).as_str(), "image/png" | "image/jpeg") {
+                    return Err("Image MIME type rejected".into());
+                }
+                decode_image(&r.body)
+            }) {
             Ok(image) => {
+                if let Err(e) = budget.retain_image(image.as_raw().len()) {
+                    page.warnings.push(e);
+                    continue;
+                }
                 page.images.insert(source, image);
             }
             Err(e) => page.warnings.push(format!("Image skipped: {e}")),
         }
     }
-    if enable_scripts {
+    if enable_scripts && !page.scripts_blocked_by_policy {
         let mut total_bytes = 0;
         for id in page.document.elements("script").into_iter().take(16) {
             let kind = page.document.attr(id, "type").unwrap_or("").trim();
@@ -263,11 +337,18 @@ pub fn load_with_scripts(
             let Some(src) = page.document.attr(id, "src") else {
                 continue;
             };
-            match resolve(base, src).and_then(|u| network.resource(&u, base)) {
+            match resolve(base, src).and_then(|u| {
+                budget.fetch(
+                    network,
+                    &u,
+                    base,
+                    (128 * 1024_usize).saturating_sub(total_bytes),
+                )
+            }) {
                 Ok(response) => {
-                    let mime = response.content_type.split(';').next().unwrap_or("").trim();
+                    let script_mime = mime(&response.content_type);
                     if !matches!(
-                        mime,
+                        script_mime.as_str(),
                         "text/javascript"
                             | "application/javascript"
                             | "application/ecmascript"
@@ -295,6 +376,9 @@ pub fn load_with_scripts(
                 Err(e) => page.warnings.push(format!("JavaScript resource: {e}")),
             }
         }
+        page.run_experimental_scripts();
+    }
+    if enable_scripts && page.scripts_blocked_by_policy {
         page.run_experimental_scripts();
     }
     Ok(page)
@@ -344,7 +428,7 @@ impl History {
 }
 pub fn normalize_address(input: &str) -> Result<String, String> {
     let input = input.trim();
-    if input == WELCOME || input == JAVASCRIPT_DEMO {
+    if input == WELCOME || input == JAVASCRIPT_DEMO || input == SECURITY {
         return Ok(input.into());
     }
     if input.is_empty() {
